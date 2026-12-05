@@ -3,4 +3,4 @@
 :HL["/snow-log-apps/_next/static/chunks/28v9np6k6cfer.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":{"n":"slug","t":"d","k":"expert-landscaping-and-snow-removal","s":[]},"h":65632,"c":"$Q2"}]]
-0:{"b":"INf97pDbfxsPdVMHt8Xa0","t":{"t":{"s":"","h":131152,"c":"$Q1"}}}
+0:{"b":"d4AeCcL6w6CcIhcTk6xl5","t":{"t":{"s":"","h":131152,"c":"$Q1"}}}
