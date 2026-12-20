@@ -7,7 +7,7 @@ const C = window.OFFICE, API = C.api, TZ = "America/Toronto";
 const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i;
 const app = document.getElementById("app");
 const S = { token: sessionStorage.getItem("office-token") || "", name: sessionStorage.getItem("office-name") || "", reports: [], loaded: false, loadedAt: 0, replyTo: "", keepDays: 0,
-  tab: "awaiting", q: "", client: "", from: "", to: "", sel: new Set(), log: null, notice: "", head: "", back: "#/",
+  tab: sessionStorage.getItem("office-tab") || "awaiting", q: "", client: "", from: "", to: "", sel: new Set(), log: null, notice: "", head: "", back: "#/",
   arc: { q: "", status: "", client: "", period: "", from: "", to: "", page: 1 } };
 
 /* ---------- small helpers ---------- */
@@ -44,7 +44,7 @@ const cityOf = (a) => String(a || "").split(",").slice(1).join(",").trim();
 const parseEmails = (v) => [...new Set(String(v || "").split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
 const checkEmails = (v) => { const list = parseEmails(v), bad = list.filter((x) => !EMAIL_RE.test(x)); return { list, bad, ok: list.length > 0 && bad.length === 0 && list.length <= 15 }; };
 const sameList = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
-const STATUS = { awaiting: "Awaiting review", held: "Held", sent: "Sent", dismissed: "Not needed", archived: "Emailed to the office", incoming: "Still uploading" };
+const STATUS = { awaiting: "Awaiting review", held: "Held", sent: "Sent", dismissed: "Not needed", archived: "Emailed to office", incoming: "Still uploading" };
 
 function toast(msg) {
   document.querySelectorAll(".toast").forEach((x) => x.remove());
@@ -86,6 +86,12 @@ async function refresh(quiet = false) {
   } catch (e) { if (!quiet && e.status !== 401) toast(e.message); return false; }
 }
 const canSend = (r) => r.pdf && r.status !== "incoming";
+const waitingCount = () => S.reports.filter((r) => r.status === "awaiting" || r.status === "incoming").length;
+const ARCHIVED_SUB = "Not yet sent to a client";
+// NK 12-20: right after sign-in, open the queue only when something is waiting; otherwise open All reports.
+// Inside the session, Reports / All reports remembers the user's last pick (sessionStorage office-view).
+const landing = () => sessionStorage.getItem("office-view") || (waitingCount() ? "#/" : "#/all");
+const pickView = (hs) => { sessionStorage.setItem("office-view", hs); location.hash = hs; };
 const byId = (id) => S.reports.find((x) => x.id === id);
 
 /* ---------- PDF viewer ---------- */
@@ -175,7 +181,10 @@ function renderSignIn() {
     try {
       const j = await api("/api/review/unlock", { tenant: C.tenant, key: C.key, pin: pin.value, name: C.officeName || "Office" });
       S.token = j.token; S.name = j.name; sessionStorage.setItem("office-token", j.token); sessionStorage.setItem("office-name", j.name); localStorage.removeItem("office-last-name");
-      await refresh(); render();
+      sessionStorage.removeItem("office-view"); sessionStorage.removeItem("office-tab"); S.tab = "awaiting";
+      await refresh();
+      const to = waitingCount() ? "#/" : "#/all";
+      if (location.hash !== to) { history.replaceState(null, "", to); } render();
     } catch (e2) { err.textContent = e2.message; err.hidden = false; pin.value = ""; btn.textContent = "Sign in"; check(); pin.focus(); }
   } },
     h("label", { class: "field", for: "si-pin" }, h("span", {}, "Office PIN"), pin), err, btn);
@@ -192,18 +201,18 @@ function mast(view) {
   return h("header", { class: "mast" }, h("img", { class: "mast-logo", src: C.logo, alt: C.company }),
     h("div", { class: "mast-r" },
       h("nav", { class: "nav", "aria-label": "Sections" },
-        h("button", { type: "button", "data-nav": "list", class: view === "list" ? "on" : "", onclick: () => { location.hash = "#/"; } }, "Reports"),
-        h("button", { type: "button", "data-nav": "all", class: view === "all" ? "on" : "", onclick: () => { location.hash = "#/all"; } }, "All reports"),
+        h("button", { type: "button", "data-nav": "list", class: view === "list" ? "on" : "", onclick: () => pickView("#/") }, "Reports"),
+        h("button", { type: "button", "data-nav": "all", class: view === "all" ? "on" : "", onclick: () => pickView("#/all") }, "All reports"),
         h("button", { type: "button", "data-nav": "log", class: view === "log" ? "on" : "", onclick: () => { location.hash = "#/log"; } }, "Activity")),
       h("div", { class: "who" }, S.name, h("button", { type: "button", onclick: () => signOut() }, "Sign out"))));
 }
 function statusCell(r, sub = true, arc = false) {
-  const s = h("span", { class: `st ${r.status}` }, r.status === "sent" ? tick() : h("i"), arc && r.status === "archived" ? "Earlier" : STATUS[r.status] || r.status);
+  const s = h("span", { class: `st ${r.status}` }, r.status === "sent" ? tick() : h("i"), STATUS[r.status] || r.status);
   let d = ""; const at = arc ? fmtAtY : fmtAt; // the archive spans years, so its times carry the year
   if (r.status === "sent") d = `${at(r.sentAt)} by ${r.sentBy}${r.sends > 1 ? ` · sent ${r.sends} times` : ""}`;
   else if (r.status === "held" || r.status === "dismissed") d = `${at(r.updatedAt)} by ${r.updatedBy}`;
   else if (r.status === "awaiting" && !r.clientEmails.length) d = "No client email saved yet";
-  else if (arc && r.status === "archived") d = "Emailed to the office only";
+  else if (r.status === "archived") d = ARCHIVED_SUB;
   return sub && d ? [s, h("span", { class: "st-sub" }, d)] : s;
 }
 function filtered() {
@@ -221,13 +230,18 @@ function filtered() {
 function renderList() {
   const n = (k) => S.reports.filter((r) => r.status === k).length;
   const wait = n("awaiting"), body = h("div"), bulk = h("div");
-  const TABS = [["awaiting", "Awaiting review", wait], ["held", "Held", n("held")], ["sent", "Sent", n("sent")], ["dismissed", "Not needed", n("dismissed")], ...(n("archived") ? [["archived", "Earlier", n("archived")]] : [])];
+  const TABS = [["awaiting", "Awaiting review", wait], ["held", "Held", n("held")], ["sent", "Sent", n("sent")], ["dismissed", "Not needed", n("dismissed")], ...(n("archived") ? [["archived", "Emailed to office", n("archived")]] : [])];
   if (!TABS.some((x) => x[0] === S.tab)) S.tab = "awaiting";
   const clients = [...new Set(S.reports.map((r) => r.client).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const drawBody = () => {
     const rows = filtered(), pick = rows.filter((r) => canSend(r) && r.status !== "sent" && r.status !== "dismissed");
     if (!rows.length) {
-      const first = !S.reports.length;
+      const first = !S.reports.length, plain = S.tab === "awaiting" && !S.q && !S.client && !S.from && !S.to;
+      if (!first && plain) {
+        body.replaceChildren(h("div", { class: "empty", "data-empty": "queue" }, h("h2", {}, "No new reports to review."),
+          h("p", {}, h("button", { class: "btn sm", type: "button", "data-seeall": "", onclick: () => pickView("#/all") }, `See all reports (${S.reports.length}) \u2192`))));
+        return;
+      }
       body.replaceChildren(h("div", { class: "empty" }, h("h2", {}, first ? "No reports yet" : S.tab === "awaiting" && !S.q && !S.client && !S.from && !S.to ? "Nothing is waiting" : "No reports match"),
         h("p", {}, first ? "Reports appear here as soon as a crew sends one from the app." : S.tab === "awaiting" && !S.q && !S.client && !S.from && !S.to ? "Every report has been looked at. New ones appear here by themselves." : "Try another tab, or clear the search and filters.")));
     } else {
@@ -247,7 +261,7 @@ function renderList() {
       h("div", { class: "bulk-a" }, h("button", { class: "tlink", type: "button", onclick: () => { S.sel.clear(); drawBody(); } }, "Clear"),
         h("button", { class: "btn sm", type: "button", "data-bulk": "", onclick: () => bulkSend([...S.sel].map(byId).filter(Boolean)) }, `Review and send ${plural(k, "report")}`)))) : "");
   };
-  const tabs = h("div", { class: "tabs", role: "tablist" }, TABS.map(([k, t, c]) => h("button", { type: "button", role: "tab", "aria-selected": String(S.tab === k), class: S.tab === k ? "on" : "", "data-tab": k, onclick: () => { S.tab = k; renderList(); } }, t, h("small", {}, c))));
+  const tabs = h("div", { class: "tabs", role: "tablist" }, TABS.map(([k, t, c]) => h("button", { type: "button", role: "tab", "aria-selected": String(S.tab === k), class: S.tab === k ? "on" : "", "data-tab": k, title: k === "archived" ? ARCHIVED_SUB : null, onclick: () => { S.tab = k; sessionStorage.setItem("office-tab", k); renderList(); } }, t, h("small", {}, c))));
   const filters = h("div", { class: "filters" },
     h("input", { class: "inp f-q", type: "search", placeholder: "Search report, property, crew", "aria-label": "Search", value: S.q, oninput: (e) => { S.q = e.target.value; drawBody(); } }),
     h("select", { class: "inp f-sel", "aria-label": "Client", onchange: (e) => { S.client = e.target.value; drawBody(); } }, h("option", { value: "" }, "All clients"), clients.map((c) => h("option", { value: c, selected: S.client === c }, c))),
@@ -257,7 +271,7 @@ function renderList() {
   drawBody();
   app.replaceChildren(h("div", { class: "wrap" }, mast("list"),
     h("section", { class: "hero" }, h("div", {}, h("p", { class: "caps is-accent" }, "Report review"), h("h1", {}, wait ? `${plural(wait, "report")} awaiting review` : "No reports awaiting review")),
-      h("div", { class: "hero-r" }, h("div", { class: "hero-fig" }, `${n("sent")} sent to clients`), h("div", { class: "hero-sub" }, `Updated ${fmtAt(S.loadedAt, false)} · `, upd))),
+      h("div", { class: "hero-r" }, h("div", { class: "hero-fig" }, h("button", { class: "hero-l", type: "button", "data-onfile": "", onclick: () => pickView("#/all") }, `${plural(S.reports.length, "report")} on file`), " \u00b7 ", `${n("sent")} sent to clients`), h("div", { class: "hero-sub" }, `Updated ${fmtAt(S.loadedAt, false)} · `, upd))),
     h("div", { class: "bar" }, tabs, filters), body,
     h("footer", { class: "foot" }, h("span", {}, "Nothing is sent to a client until someone here presses Send."), h("span", {}, S.keepDays ? `A PDF stays on file for ${S.keepDays} days after it is sent or marked not needed.` : ["Every report PDF is kept on file permanently. ", h("button", { class: "foot-l", type: "button", onclick: () => { location.hash = "#/all"; } }, "All reports")]))), bulk);
 }
@@ -268,7 +282,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const isDay = (d) => /^\d{4}-\d\d-\d\d$/.test(d || "");
 // a winter season runs July to June, so one season is never split across two years
 const seasonOf = (d) => { const y = +d.slice(0, 4), a = +d.slice(5, 7) >= 7 ? y : y - 1; return `${a}-${String((a + 1) % 100).padStart(2, "0")}`; };
-const ARC_STATUS = [["awaiting", "Awaiting review"], ["sent", "Sent"], ["held", "Held"], ["dismissed", "Not needed"], ["archived", "Earlier"]];
+const ARC_STATUS = [["awaiting", "Awaiting review"], ["sent", "Sent"], ["held", "Held"], ["dismissed", "Not needed"], ["archived", "Emailed to office"]];
 const arcKey = (r) => (r.status === "incoming" ? "awaiting" : r.status);
 const arcActive = () => { const A = S.arc; return !!(A.q.trim() || A.status || A.client || A.period || A.from || A.to); };
 function arcBase() { // every filter except the status, so the status counts follow the search
@@ -311,7 +325,7 @@ function renderAll() {
   const clients = [...new Set(S.reports.map((r) => r.client).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const clear = h("button", { class: "tlink", type: "button", "data-clear": "", onclick: () => { S.arc = { q: "", status: "", client: "", period: "", from: "", to: "", page: 1 }; renderAll(); } }, "Clear filters");
   const set = (k, v) => { A[k] = v; A.page = 1; draw(); };
-  const chip = (k, label, n) => h("button", { type: "button", class: `chip${A.status === k ? " on" : ""}`, "aria-pressed": String(A.status === k), "data-chip": k || "all", onclick: () => set("status", k) },
+  const chip = (k, label, n) => h("button", { type: "button", class: `chip${A.status === k ? " on" : ""}`, "aria-pressed": String(A.status === k), "data-chip": k || "all", title: k === "archived" ? ARCHIVED_SUB : null, onclick: () => set("status", k) },
     k ? h("span", { class: `st ${k}` }, k === "sent" ? tick() : h("i")) : null, label, h("small", {}, n));
   function draw() {
     const base = arcBase(), rows = A.status ? base.filter((r) => arcKey(r) === A.status) : base;
@@ -525,6 +539,7 @@ async function render() {
   closeViewer();
   if (location.hash === "#/log") return renderLog();
   if (location.hash === "#/all") return renderAll();
+  if (location.hash === "" || location.hash === "#") { const to = landing(); if (to === "#/all") { history.replaceState(null, "", "#/all"); return renderAll(); } }
   renderList();
 }
 window.addEventListener("hashchange", () => { document.querySelectorAll(".dlg-bg").forEach((x) => x.remove()); render(); });
