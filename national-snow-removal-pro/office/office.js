@@ -162,30 +162,29 @@ function viewer(r) {
 }
 
 /* ---------- sign-in ---------- */
+// NK 12-20: office PIN only, no name. Every send / hold is recorded as the office (C.officeName).
 function renderSignIn() {
   const err = h("p", { class: "err", role: "alert", hidden: !S.notice }, S.notice); S.notice = "";
-  const name = h("input", { class: "inp", id: "si-name", autocomplete: "name", maxlength: "60", placeholder: "First and last name", value: localStorage.getItem("office-last-name") || "" });
   const pin = h("input", { class: "inp", id: "si-pin", type: "password", inputmode: "numeric", autocomplete: "off", maxlength: "6", placeholder: "4 to 6 digits" });
   const btn = h("button", { class: "btn block", type: "submit", disabled: true }, "Sign in");
-  const check = () => { pin.value = pin.value.replace(/\D/g, "").slice(0, 6); btn.disabled = name.value.trim().length < 2 || !/^\d{4,6}$/.test(pin.value); };
-  name.addEventListener("input", check); pin.addEventListener("input", check);
+  const check = () => { pin.value = pin.value.replace(/\D/g, "").slice(0, 6); btn.disabled = !/^\d{4,6}$/.test(pin.value); };
+  pin.addEventListener("input", check);
   const form = h("form", { novalidate: true, onsubmit: async (e) => {
     e.preventDefault(); if (btn.disabled) return;
     btn.disabled = true; btn.textContent = "Checking"; err.hidden = true;
     try {
-      const j = await api("/api/review/unlock", { tenant: C.tenant, key: C.key, pin: pin.value, name: name.value.trim() });
-      S.token = j.token; S.name = j.name; sessionStorage.setItem("office-token", j.token); sessionStorage.setItem("office-name", j.name); localStorage.setItem("office-last-name", j.name);
+      const j = await api("/api/review/unlock", { tenant: C.tenant, key: C.key, pin: pin.value, name: C.officeName || "Office" });
+      S.token = j.token; S.name = j.name; sessionStorage.setItem("office-token", j.token); sessionStorage.setItem("office-name", j.name); localStorage.removeItem("office-last-name");
       await refresh(); render();
     } catch (e2) { err.textContent = e2.message; err.hidden = false; pin.value = ""; btn.textContent = "Sign in"; check(); pin.focus(); }
   } },
-    h("label", { class: "field", for: "si-name" }, h("span", {}, "Your name"), name),
     h("label", { class: "field", for: "si-pin" }, h("span", {}, "Office PIN"), pin), err, btn);
   app.replaceChildren(h("main", { class: "signin" }, h("div", { class: "signin-box" },
     h("img", { class: "signin-logo", src: C.logo, alt: C.company }),
     h("p", { class: "caps is-accent" }, "Report review"), h("h1", {}, "Office sign-in"),
-    h("p", { class: "signin-s" }, "Check each snow report, then send it to the client."), form,
-    h("p", { class: "signin-f" }, "For office staff. Your name is recorded with each report you send."))));
-  check(); (name.value ? pin : name).focus();
+    h("p", { class: "signin-s" }, "Enter your office PIN to check each snow report, then send it to the client."), form,
+    h("p", { class: "signin-f" }, "For office staff. Same PIN as Manage crew & sites."))));
+  check(); pin.focus();
 }
 
 /* ---------- shell ---------- */
