@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - Cancore", "short_name": "Snow Log", "start_url": "/snow-log-apps/cancore/", "scope": "/snow-log-apps/cancore/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#084838", "icons": [{"src": "/snow-log-apps/t/cancore/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
