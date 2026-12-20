@@ -317,7 +317,7 @@ async function renderReport(id) {
   const now = r.status === "sent" ? h("p", { class: "now" }, h("b", {}, "Sent"), ` to ${r.sentTo.join(", ")} by ${r.sentBy}, ${fmtAt(r.sentAt)} ET.`)
     : r.status === "held" ? h("p", { class: "now" }, h("b", {}, "On hold"), ` since ${fmtAt(r.updatedAt)} ET (${r.updatedBy}). It is not sent until someone presses Send.`)
     : r.status === "dismissed" ? h("p", { class: "now" }, h("b", {}, "Not needed"), `. Marked by ${r.updatedBy}, ${fmtAt(r.updatedAt)} ET.`)
-    : r.status === "archived" ? h("p", { class: "now" }, "This report came in before the review page was switched on. It was emailed to the office and its PDF is not kept here.")
+    : r.status === "archived" ? h("p", { class: "now" }, r.pdf ? "This report came in before the review page was switched on. It was emailed to the office only and has not been sent to the client. You can send it from here." : "This report came in before the review page was switched on. It was emailed to the office and its PDF is not kept here.")
     : r.status === "incoming" ? h("p", { class: "now" }, "The phone has not finished sending this report yet.") : null;
   const other = h("div", { class: "acts" },
     r.status === "awaiting" && sendable ? h("button", { class: "tlink", type: "button", "data-hold": "", onclick: () => setStatus("held", `Report ${r.no} is on hold`) }, "Hold") : null,
