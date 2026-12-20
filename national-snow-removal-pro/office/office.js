@@ -282,7 +282,7 @@ function sendForm(r, onSent) {
   });
   check();
   return [h("label", { class: "lab", for: "to" }, "To"), to, list, hint, saveRow,
-    h("label", { class: "lab", for: "note" }, "Note to the client"), note, h("div", { class: "acts" }, btn)];
+    h("label", { class: "lab", for: "note" }, "Note to the client"), note, h("div", { class: "send-bar" }, btn)];
 }
 function confirmSend(r, list, note, doSave, again, onSent) {
   dialog((box, close) => {
@@ -324,7 +324,7 @@ async function renderReport(id) {
     (r.status === "awaiting" || r.status === "held") && sendable ? h("button", { class: "tlink", type: "button", "data-dismiss": "", onclick: () => setStatus("dismissed", `Report ${r.no} marked not needed`) }, "Not needed") : null,
     r.status === "held" || r.status === "dismissed" ? h("button", { class: "tlink", type: "button", "data-reopen": "", onclick: () => setStatus("awaiting", `Report ${r.no} is back in awaiting review`) }, "Move back to awaiting review") : null);
   side.append(h("p", { class: "caps is-accent" }, `Report ${r.no}`), h("h2", {}, street(r.address) || r.property), h("p", { class: "rv-addr" }, cityOf(r.address)),
-    h("dl", { class: "kv" }, [["Client", r.client], ["Crew", r.crew], ["Visit", fmtVisit(r)], ["Received", `${fmtAt(r.receivedAt)} ET`], ["Photos", r.photos ? String(r.photos) : ""]].filter((x) => x[1]).map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", { "data-kv": k }, v)))),
+    h("dl", { class: "kv" }, [["Client", r.client], ["Crew", r.crew], ["Visit", fmtVisit(r)], ["Received", `${fmtAt(r.receivedAt)} ET`]].filter((x) => x[1]).map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", { "data-kv": k }, v)))),
     h("section", { class: "sec" }, h("div", { class: "sec-h" }, h("i", {}, "01"), h("b", {}, r.status === "sent" ? "Sent" : "Send to the client")), now,
       sendable && r.status !== "dismissed" ? sendForm(r, afterSend) : null, other.childNodes.length ? other : null),
     h("section", { class: "sec" }, h("div", { class: "sec-h" }, h("i", {}, "02"), h("b", {}, "History")), hist));

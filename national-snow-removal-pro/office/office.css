@@ -144,14 +144,14 @@ textarea.inp { resize: none; min-height: 44px; }
 .pv-n { position: absolute; right: 0; bottom: -18px; font-size: 11px; color: var(--faint); }
 .pv-msg { padding: 110px 20px; text-align: center; color: var(--muted); font-size: 14px; }
 .pv-msg b { display: block; font: 300 22px/1.25 var(--display); color: var(--ink); margin-bottom: 6px; }
-.rv-side { padding: 30px 0 70px 34px; min-width: 0; }
+.rv-side { padding: 26px 0 70px 34px; min-width: 0; }
 .rv-side h2 { font: 300 28px/1.15 var(--display); letter-spacing: -.02em; margin: 8px 0 4px; overflow-wrap: anywhere; }
 .rv-addr { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
 .kv { margin: 0; border-top: 1px solid var(--ink); }
-.kv > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.kv > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
 .kv dt { font-size: 11px; line-height: 21px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .kv dd { margin: 0; font-size: 14px; line-height: 21px; overflow-wrap: anywhere; }
-.sec { margin-top: 34px; }
+.sec { margin-top: 30px; }
 .sec-h { display: flex; align-items: baseline; gap: 12px; padding-bottom: 9px; border-bottom: 1px solid var(--ink); margin-bottom: 18px; }
 .sec-h b { font: 400 12px/16px var(--sans); letter-spacing: .16em; text-transform: uppercase; }
 .sec-h i { font-style: normal; font: 400 14px/16px var(--display); color: var(--accent); }
@@ -165,6 +165,8 @@ textarea.inp { resize: none; min-height: 44px; }
 .hint { font-size: 12.5px; line-height: 18px; color: var(--muted); margin: 7px 0 0; }
 .tick { display: flex; align-items: flex-start; gap: 10px; margin: 16px 0 22px; font-size: 13.5px; line-height: 20px; color: var(--ink2); cursor: pointer; }
 .acts { display: flex; align-items: center; gap: 22px; margin-top: 20px; flex-wrap: wrap; }
+.send-bar { position: sticky; bottom: 0; z-index: 2; background: var(--paper); padding: 18px 0 16px; margin-top: 6px; }
+.send-bar + .acts { margin-top: 4px; }
 .hist { list-style: none; margin: 0; padding: 0; }
 .hist li { padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 13.5px; line-height: 20px; }
 .hist li span { display: block; font-size: 12px; color: var(--muted); }
