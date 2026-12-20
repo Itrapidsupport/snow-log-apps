@@ -7,7 +7,8 @@ const C = window.OFFICE, API = C.api, TZ = "America/Toronto";
 const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i;
 const app = document.getElementById("app");
 const S = { token: sessionStorage.getItem("office-token") || "", name: sessionStorage.getItem("office-name") || "", reports: [], loaded: false, loadedAt: 0, replyTo: "", keepDays: 0,
-  tab: "awaiting", q: "", client: "", from: "", to: "", sel: new Set(), log: null, notice: "" };
+  tab: "awaiting", q: "", client: "", from: "", to: "", sel: new Set(), log: null, notice: "", head: "", back: "#/",
+  arc: { q: "", status: "", client: "", period: "", from: "", to: "", page: 1 } };
 
 /* ---------- small helpers ---------- */
 function h(tag, props, ...kids) {
@@ -32,8 +33,12 @@ function tick() {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 const fmt12 = (t) => { if (!/^\d\d:\d\d$/.test(t || "")) return t || ""; let [hh, mm] = t.split(":").map(Number); const ap = hh < 12 ? "AM" : "PM"; hh = hh % 12 || 12; return `${hh}:${String(mm).padStart(2, "0")} ${ap}`; };
 const fmtDay = (d) => { if (!/^\d{4}-\d\d-\d\d$/.test(d || "")) return d || ""; const [y, m, dd] = d.split("-").map(Number); return new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, dd, 12))).replace(/\./g, ""); };
+const fmtDayY = (d) => { if (!/^\d{4}-\d\d-\d\d$/.test(d || "")) return d || ""; const [y, m, dd] = d.split("-").map(Number); return new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, dd, 12))).replace(/\./g, ""); };
+const fmtVisitY = (r) => [fmtDayY(r.date), r.start ? fmt12(r.start) + (r.end && r.end !== r.start ? " to " + fmt12(r.end) : "") : ""].filter(Boolean).join(" · ");
+const pdfName = (r) => `${r.no} ${String(r.property).replace(/[^\w .-]+/g, "")} ${r.date}.pdf`;
 const fmtVisit = (r) => [fmtDay(r.date), r.start ? fmt12(r.start) + (r.end && r.end !== r.start ? " to " + fmt12(r.end) : "") : ""].filter(Boolean).join(" · ");
 const fmtAt = (iso, withDay = true) => { const d = new Date(iso); if (isNaN(d)) return ""; return new Intl.DateTimeFormat("en-CA", { ...(withDay ? { month: "short", day: "numeric" } : {}), hour: "numeric", minute: "2-digit", timeZone: TZ }).format(d).replace(/\./g, "").replace(/\b(a|p)m\b/i, (m) => m.toUpperCase()); };
+const fmtAtY = (iso) => { const d = new Date(iso); if (isNaN(d)) return ""; return new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: TZ }).format(d).replace(/\./g, "").replace(/\b(a|p)m\b/i, (m) => m.toUpperCase()); };
 const street = (a) => String(a || "").split(",")[0].trim();
 const cityOf = (a) => String(a || "").split(",").slice(1).join(",").trim();
 const parseEmails = (v) => [...new Set(String(v || "").split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
@@ -74,7 +79,7 @@ function signOut(msg = "") {
 async function refresh(quiet = false) {
   try {
     const j = await api("/api/review/list");
-    S.reports = j.reports; S.loaded = true; S.loadedAt = Date.now(); S.replyTo = j.replyTo || ""; S.keepDays = j.keepDays || 0;
+    S.reports = j.reports; S.loaded = true; S.loadedAt = Date.now(); S.replyTo = j.replyTo || ""; S.keepDays = j.keepDays || 0; S.head = j.head || "";
     if (j.me && j.me.name) S.name = j.me.name;
     for (const id of [...S.sel]) { const r = S.reports.find((x) => x.id === id); if (!r || !canSend(r) || r.status === "sent") S.sel.delete(id); }
     return true;
@@ -108,7 +113,7 @@ function viewer(r) {
   const zout = h("button", { class: "pv-b", type: "button", "aria-label": "Smaller", disabled: true, onclick: () => zoom(zi - 1) }, "\u2212");
   const zin = h("button", { class: "pv-b", type: "button", "aria-label": "Larger", disabled: true, onclick: () => zoom(zi + 1) }, "+");
   const open = h("button", { class: "tlink", type: "button", disabled: true }, "Open in a new tab");
-  const dl = h("a", { class: "tlink", hidden: true, download: `${r.no} ${String(r.property).replace(/[^\w .-]+/g, "")} ${r.date}.pdf` }, "Download");
+  const dl = h("a", { class: "tlink", hidden: true, download: pdfName(r) }, "Download");
   const pages = h("div", { class: "pv-pages" }), scroll = h("div", { class: "pv-scroll", tabindex: "0", "aria-label": `PDF report ${r.no}` }, pages);
   const el = h("div", { class: "rv-pdf" }, h("div", { class: "pv-bar" }, h("div", { class: "pv-g" }, prev, label, next), h("div", { class: "pv-g" }, zout, zin, open, dl)), scroll);
   const msg = (title, text) => pages.replaceChildren(h("div", { class: "pv-msg" }, h("b", {}, title), text));
@@ -142,7 +147,7 @@ function viewer(r) {
     zout.disabled = zi <= 0; zin.disabled = zi >= ZOOMS.length - 1;
   }
   const zoom = (i) => { if (!doc || i < 0 || i >= ZOOMS.length) return; zi = i; const keep = cur; layout().then(() => { const b = boxes()[keep - 1]; if (b) scroll.scrollTop = b.offsetTop - 14; }); };
-  if (!r.pdf) msg(r.status === "incoming" ? "Still uploading" : "The PDF is not kept here", r.status === "incoming" ? "The phone has not finished sending this report. It appears here by itself." : "This report was emailed to the office. Its PDF is in that email.");
+  if (!r.pdf) msg(r.status === "incoming" ? "Still uploading" : "The PDF is not on file here", r.status === "incoming" ? "The phone has not finished sending this report. It appears here by itself." : "This report was emailed to the office. Its PDF is in that email.");
   else {
     msg("Opening the report", "One moment.");
     loadPdf(r.id).then(async (v) => {
@@ -188,16 +193,18 @@ function mast(view) {
   return h("header", { class: "mast" }, h("img", { class: "mast-logo", src: C.logo, alt: C.company }),
     h("div", { class: "mast-r" },
       h("nav", { class: "nav", "aria-label": "Sections" },
-        h("button", { type: "button", class: view === "log" ? "" : "on", onclick: () => { location.hash = "#/"; } }, "Reports"),
-        h("button", { type: "button", class: view === "log" ? "on" : "", onclick: () => { location.hash = "#/log"; } }, "Activity")),
+        h("button", { type: "button", "data-nav": "list", class: view === "list" ? "on" : "", onclick: () => { location.hash = "#/"; } }, "Reports"),
+        h("button", { type: "button", "data-nav": "all", class: view === "all" ? "on" : "", onclick: () => { location.hash = "#/all"; } }, "All reports"),
+        h("button", { type: "button", "data-nav": "log", class: view === "log" ? "on" : "", onclick: () => { location.hash = "#/log"; } }, "Activity")),
       h("div", { class: "who" }, S.name, h("button", { type: "button", onclick: () => signOut() }, "Sign out"))));
 }
-function statusCell(r, sub = true) {
-  const s = h("span", { class: `st ${r.status}` }, r.status === "sent" ? tick() : h("i"), STATUS[r.status] || r.status);
-  let d = "";
-  if (r.status === "sent") d = `${fmtAt(r.sentAt)} by ${r.sentBy}${r.sends > 1 ? ` · sent ${r.sends} times` : ""}`;
-  else if (r.status === "held" || r.status === "dismissed") d = `${fmtAt(r.updatedAt)} by ${r.updatedBy}`;
+function statusCell(r, sub = true, arc = false) {
+  const s = h("span", { class: `st ${r.status}` }, r.status === "sent" ? tick() : h("i"), arc && r.status === "archived" ? "Earlier" : STATUS[r.status] || r.status);
+  let d = ""; const at = arc ? fmtAtY : fmtAt; // the archive spans years, so its times carry the year
+  if (r.status === "sent") d = `${at(r.sentAt)} by ${r.sentBy}${r.sends > 1 ? ` · sent ${r.sends} times` : ""}`;
+  else if (r.status === "held" || r.status === "dismissed") d = `${at(r.updatedAt)} by ${r.updatedBy}`;
   else if (r.status === "awaiting" && !r.clientEmails.length) d = "No client email saved yet";
+  else if (arc && r.status === "archived") d = "Emailed to the office only";
   return sub && d ? [s, h("span", { class: "st-sub" }, d)] : s;
 }
 function filtered() {
@@ -215,7 +222,8 @@ function filtered() {
 function renderList() {
   const n = (k) => S.reports.filter((r) => r.status === k).length;
   const wait = n("awaiting"), body = h("div"), bulk = h("div");
-  const TABS = [["awaiting", "Awaiting review", wait], ["held", "Held", n("held")], ["sent", "Sent", n("sent")], ["dismissed", "Not needed", n("dismissed")], ...(n("archived") ? [["archived", "Earlier", n("archived")]] : []), ["all", "All", S.reports.length]];
+  const TABS = [["awaiting", "Awaiting review", wait], ["held", "Held", n("held")], ["sent", "Sent", n("sent")], ["dismissed", "Not needed", n("dismissed")], ...(n("archived") ? [["archived", "Earlier", n("archived")]] : [])];
+  if (!TABS.some((x) => x[0] === S.tab)) S.tab = "awaiting";
   const clients = [...new Set(S.reports.map((r) => r.client).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const drawBody = () => {
     const rows = filtered(), pick = rows.filter((r) => canSend(r) && r.status !== "sent" && r.status !== "dismissed");
@@ -228,7 +236,7 @@ function renderList() {
         onchange: (e) => { pick.forEach((r) => (e.target.checked ? S.sel.add(r.id) : S.sel.delete(r.id))); drawBody(); } });
       body.replaceChildren(h("table", { class: "tbl" },
         h("thead", {}, h("tr", {}, h("th", {}, all), h("th", {}, "Report"), h("th", {}, "Property"), h("th", {}, "Client"), h("th", {}, "Crew"), h("th", {}, "Visit"), h("th", {}, "Status"), h("th", {}))),
-        h("tbody", {}, rows.map((r) => h("tr", { "data-id": r.id, onclick: (e) => { if (e.target.closest(".c-ck")) return; location.hash = `#/r/${r.id}`; } },
+        h("tbody", {}, rows.map((r) => h("tr", { "data-id": r.id, onclick: (e) => { if (e.target.closest(".c-ck")) return; S.back = "#/"; location.hash = `#/r/${r.id}`; } },
           h("td", { class: "c-ck" }, h("input", { class: "ck", type: "checkbox", "aria-label": `Select ${r.no}`, checked: S.sel.has(r.id), disabled: !pick.includes(r), onchange: (e) => { e.target.checked ? S.sel.add(r.id) : S.sel.delete(r.id); drawBody(); } })),
           h("td", { class: "c-no" }, r.no),
           h("td", { class: "c-prop" }, h("b", {}, street(r.address) || r.property), h("span", { class: "c-sub" }, cityOf(r.address))),
@@ -252,7 +260,100 @@ function renderList() {
     h("section", { class: "hero" }, h("div", {}, h("p", { class: "caps is-accent" }, "Report review"), h("h1", {}, wait ? `${plural(wait, "report")} awaiting review` : "No reports awaiting review")),
       h("div", { class: "hero-r" }, h("div", { class: "hero-fig" }, `${n("sent")} sent to clients`), h("div", { class: "hero-sub" }, `Updated ${fmtAt(S.loadedAt, false)} · `, upd))),
     h("div", { class: "bar" }, tabs, filters), body,
-    h("footer", { class: "foot" }, h("span", {}, "Nothing is sent to a client until someone here presses Send."), h("span", {}, S.keepDays ? `A PDF stays here for ${S.keepDays} days after it is sent or marked not needed.` : ""))), bulk);
+    h("footer", { class: "foot" }, h("span", {}, "Nothing is sent to a client until someone here presses Send."), h("span", {}, S.keepDays ? `A PDF stays on file for ${S.keepDays} days after it is sent or marked not needed.` : ["Every report PDF is kept on file permanently. ", h("button", { class: "foot-l", type: "button", onclick: () => { location.hash = "#/all"; } }, "All reports")]))), bulk);
+}
+
+/* ---------- all reports (the archive: every report, every PDF, kept permanently) ---------- */
+const PAGE = 25;
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const isDay = (d) => /^\d{4}-\d\d-\d\d$/.test(d || "");
+// a winter season runs July to June, so one season is never split across two years
+const seasonOf = (d) => { const y = +d.slice(0, 4), a = +d.slice(5, 7) >= 7 ? y : y - 1; return `${a}-${String((a + 1) % 100).padStart(2, "0")}`; };
+const ARC_STATUS = [["awaiting", "Awaiting review"], ["sent", "Sent"], ["held", "Held"], ["dismissed", "Not needed"], ["archived", "Earlier"]];
+const arcKey = (r) => (r.status === "incoming" ? "awaiting" : r.status);
+const arcActive = () => { const A = S.arc; return !!(A.q.trim() || A.status || A.client || A.period || A.from || A.to); };
+function arcBase() { // every filter except the status, so the status counts follow the search
+  const A = S.arc, words = A.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return S.reports.filter((r) => {
+    const day = isDay(r.date);
+    if (!day && (A.period || A.from || A.to)) return false;
+    if (A.client && r.client !== A.client) return false;
+    if (A.period && (A.period.startsWith("s:") ? seasonOf(r.date) : r.date.slice(0, 7)) !== A.period.slice(2)) return false;
+    if (A.from && r.date < A.from) return false;
+    if (A.to && r.date > A.to) return false;
+    if (!words.length) return true;
+    const hay = [r.no, String(r.no).replace(/[^a-z0-9]/gi, ""), r.property, r.address, r.client, r.crew, r.date, fmtDayY(r.date), day ? MONTHS[+r.date.slice(5, 7) - 1] : "", r.sentTo.join(" "), r.sentBy].join(" ").toLowerCase();
+    return words.every((w) => hay.includes(w));
+  }).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.start).localeCompare(String(a.start)) || String(b.receivedAt).localeCompare(String(a.receivedAt)));
+}
+function arcRows() { const b = arcBase(); return S.arc.status ? b.filter((r) => arcKey(r) === S.arc.status) : b; }
+async function downloadPdf(r, btn) {
+  const t = btn.textContent; btn.disabled = true; btn.textContent = "Preparing";
+  try { const v = await loadPdf(r.id); const a = h("a", { href: v.url, download: pdfName(r), hidden: true }); document.body.append(a); a.click(); a.remove(); }
+  catch (e) { if (e.message !== "Signed out") toast(e.message); }
+  btn.disabled = false; btn.textContent = t;
+}
+function pager(page, pages, go) {
+  if (pages <= 1) return null;
+  const out = []; let prev = 0;
+  for (let n = 1; n <= pages; n++) {
+    if (!(n === 1 || n === pages || Math.abs(n - page) <= 1)) continue;
+    if (n - prev > 1) out.push(h("span", { class: "pg-gap", "aria-hidden": "true" }, "\u2026"));
+    out.push(h("button", { type: "button", class: n === page ? "on" : "", "aria-current": n === page ? "page" : null, "aria-label": `Page ${n}`, "data-page": n, onclick: () => go(n) }, n)); prev = n;
+  }
+  return h("nav", { class: "pager", "aria-label": "Pages" },
+    h("button", { class: "tlink", type: "button", "data-prev": "", disabled: page <= 1, onclick: () => go(page - 1) }, "Previous"), h("div", { class: "pg-n" }, out),
+    h("button", { class: "tlink", type: "button", "data-next": "", disabled: page >= pages, onclick: () => go(page + 1) }, "Next"));
+}
+function renderAll() {
+  const A = S.arc, body = h("div"), chips = h("div", { class: "chips", role: "group", "aria-label": "Status" }), meta = h("div", { class: "arc-meta" });
+  const days = S.reports.map((r) => r.date).filter(isDay);
+  const seasons = [...new Set(days.map(seasonOf))].sort().reverse(), months = [...new Set(days.map((d) => d.slice(0, 7)))].sort().reverse();
+  const clients = [...new Set(S.reports.map((r) => r.client).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const clear = h("button", { class: "tlink", type: "button", "data-clear": "", onclick: () => { S.arc = { q: "", status: "", client: "", period: "", from: "", to: "", page: 1 }; renderAll(); } }, "Clear filters");
+  const set = (k, v) => { A[k] = v; A.page = 1; draw(); };
+  const chip = (k, label, n) => h("button", { type: "button", class: `chip${A.status === k ? " on" : ""}`, "aria-pressed": String(A.status === k), "data-chip": k || "all", onclick: () => set("status", k) },
+    k ? h("span", { class: `st ${k}` }, k === "sent" ? tick() : h("i")) : null, label, h("small", {}, n));
+  function draw() {
+    const base = arcBase(), rows = A.status ? base.filter((r) => arcKey(r) === A.status) : base;
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE)); A.page = Math.min(Math.max(1, A.page | 0), pages);
+    const from = (A.page - 1) * PAGE, slice = rows.slice(from, from + PAGE);
+    chips.replaceChildren(chip("", "All", base.length), ...ARC_STATUS.map(([k, t]) => chip(k, t, base.filter((r) => arcKey(r) === k).length)));
+    clear.hidden = !arcActive();
+    meta.replaceChildren(h("span", { "data-count": "" }, rows.length ? `${from + 1} to ${from + slice.length} of ${plural(rows.length, "report")}` : "0 reports", " \u00b7 newest first"), clear);
+    if (!rows.length) {
+      body.replaceChildren(h("div", { class: "empty" }, h("h2", {}, S.reports.length ? "No reports match" : "No reports yet"), h("p", {}, S.reports.length ? "Change the search or clear the filters." : "Reports appear here as soon as a crew sends one from the app.")));
+      return;
+    }
+    const go = (n) => { A.page = n; draw(); window.scrollTo({ top: Math.max(0, chips.getBoundingClientRect().top + window.scrollY - 16) }); };
+    body.replaceChildren(h("table", { class: "tbl arc" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Report"), h("th", {}, "Property"), h("th", {}, "Client"), h("th", {}, "Crew"), h("th", {}, "Visit"), h("th", {}, "Status"), h("th", { class: "c-pdf" }, "PDF"))),
+      h("tbody", {}, slice.map((r) => h("tr", { "data-id": r.id, onclick: (e) => { if (e.target.closest("[data-dl]")) return; S.back = "#/all"; location.hash = `#/r/${r.id}`; } },
+        h("td", { class: "c-no" }, r.no),
+        h("td", { class: "c-prop" }, h("b", {}, street(r.address) || r.property), h("span", { class: "c-sub" }, cityOf(r.address))),
+        h("td", { class: "c-client" }, r.client), h("td", { class: "c-crew" }, r.crew), h("td", { class: "c-when" }, fmtVisitY(r)),
+        h("td", { class: "c-st" }, statusCell(r, true, true)),
+        h("td", { class: "c-pdf" }, r.pdf ? [h("button", { class: "tlink", type: "button", "data-open": "", "aria-label": `Open report ${r.no}` }, "Open"),
+          h("button", { class: "tlink", type: "button", "data-dl": "", "aria-label": `Download the PDF of report ${r.no}`, onclick: (e) => downloadPdf(r, e.currentTarget) }, "Download")]
+          : h("span", { class: "c-sub" }, r.status === "incoming" ? "Still uploading" : "Not on file")))))),
+      pager(A.page, pages, go));
+  }
+  const filters = h("div", { class: "arc-bar" },
+    h("input", { class: "inp f-q", type: "search", placeholder: "Search report no., property, client, crew or date", "aria-label": "Search all reports", value: A.q, oninput: (e) => set("q", e.target.value) }),
+    h("select", { class: "inp f-sel", "aria-label": "Client", onchange: (e) => set("client", e.target.value) }, h("option", { value: "" }, "All clients"), clients.map((c) => h("option", { value: c, selected: A.client === c }, c))),
+    h("select", { class: "inp f-sel", "aria-label": "Month or season", "data-period": "", onchange: (e) => set("period", e.target.value) }, h("option", { value: "" }, "All dates"),
+      seasons.length ? h("optgroup", { label: "Season" }, seasons.map((x) => h("option", { value: `s:${x}`, selected: A.period === `s:${x}` }, `Winter ${x}`))) : null,
+      months.length ? h("optgroup", { label: "Month" }, months.map((x) => h("option", { value: `m:${x}`, selected: A.period === `m:${x}` }, `${MONTHS[+x.slice(5) - 1]} ${x.slice(0, 4)}`))) : null),
+    h("label", { class: "f-d" }, h("span", {}, "From"), h("input", { class: "inp f-date", type: "date", "aria-label": "From date", value: A.from, onchange: (e) => set("from", e.target.value) })),
+    h("label", { class: "f-d" }, h("span", {}, "To"), h("input", { class: "inp f-date", type: "date", "aria-label": "To date", value: A.to, onchange: (e) => set("to", e.target.value) })));
+  const upd = h("button", { type: "button", onclick: async (e) => { e.target.textContent = "Refreshing"; await refresh(); renderAll(); } }, "Refresh");
+  const withPdf = S.reports.filter((r) => r.pdf).length;
+  draw();
+  app.replaceChildren(h("div", { class: "wrap" }, mast("all"),
+    h("section", { class: "hero" }, h("div", {}, h("p", { class: "caps is-accent" }, "Archive"), h("h1", {}, "All reports")),
+      h("div", { class: "hero-r" }, h("div", { class: "hero-fig", "data-onfile": "" }, `${plural(S.reports.length, "report")} on file`), h("div", { class: "hero-sub" }, `${withPdf === S.reports.length ? "Every PDF" : `${withPdf} PDFs`} kept permanently \u00b7 Updated ${fmtAt(S.loadedAt, false)} \u00b7 `, upd))),
+    chips, filters, meta, body,
+    h("footer", { class: "foot" }, h("span", {}, "Every report and its PDF is kept on file permanently. Nothing is removed."), h("span", {}, "Times are Eastern."))));
 }
 
 /* ---------- one report ---------- */
@@ -305,9 +406,10 @@ const logLabel = (l) => (l.status === "failed" ? "Send did not go through" : LOG
 async function renderReport(id) {
   if (!S.loaded) await refresh();
   const r = byId(id);
-  if (!r) { location.hash = "#/"; return; }
+  if (!r) { location.hash = S.back; return; }
   closeViewer();
-  const order = filtered().some((x) => x.id === id) ? filtered() : S.reports, i = order.findIndex((x) => x.id === id);
+  const fromAll = S.back === "#/all", near = fromAll ? arcRows() : filtered();
+  const order = near.some((x) => x.id === id) ? near : S.reports, i = order.findIndex((x) => x.id === id);
   const goTo = (x) => { if (x) location.hash = `#/r/${x.id}`; };
   const side = h("aside", { class: "rv-side" });
   const hist = h("ul", { class: "hist" }, h("li", {}, h("span", {}, "Loading")));
@@ -317,7 +419,7 @@ async function renderReport(id) {
   const now = r.status === "sent" ? h("p", { class: "now" }, h("b", {}, "Sent"), ` to ${r.sentTo.join(", ")} by ${r.sentBy}, ${fmtAt(r.sentAt)} ET.`)
     : r.status === "held" ? h("p", { class: "now" }, h("b", {}, "On hold"), ` since ${fmtAt(r.updatedAt)} ET (${r.updatedBy}). It is not sent until someone presses Send.`)
     : r.status === "dismissed" ? h("p", { class: "now" }, h("b", {}, "Not needed"), `. Marked by ${r.updatedBy}, ${fmtAt(r.updatedAt)} ET.`)
-    : r.status === "archived" ? h("p", { class: "now" }, r.pdf ? "This report came in before the review page was switched on. It was emailed to the office only and has not been sent to the client. You can send it from here." : "This report came in before the review page was switched on. It was emailed to the office and its PDF is not kept here.")
+    : r.status === "archived" ? h("p", { class: "now" }, r.pdf ? "This report came in before the review page was switched on. It was emailed to the office only and has not been sent to the client. You can send it from here." : "This report came in before the review page was switched on. It was emailed to the office and its PDF is not on file here.")
     : r.status === "incoming" ? h("p", { class: "now" }, "The phone has not finished sending this report yet.") : null;
   const other = h("div", { class: "acts" },
     r.status === "awaiting" && sendable ? h("button", { class: "tlink", type: "button", "data-hold": "", onclick: () => setStatus("held", `Report ${r.no} is on hold`) }, "Hold") : null,
@@ -329,8 +431,8 @@ async function renderReport(id) {
       sendable && r.status !== "dismissed" ? sendForm(r, afterSend) : null, other.childNodes.length ? other : null),
     h("section", { class: "sec" }, h("div", { class: "sec-h" }, h("i", {}, "02"), h("b", {}, "History")), hist));
   const v = viewer(r); liveViewer = v;
-  app.replaceChildren(h("div", { class: "wrap" }, mast("list"),
-    h("div", { class: "rv-top" }, h("button", { class: "tlink", type: "button", onclick: () => { location.hash = "#/"; } }, "\u2039 All reports"),
+  app.replaceChildren(h("div", { class: "wrap" }, mast(fromAll ? "all" : "list"),
+    h("div", { class: "rv-top" }, h("button", { class: "tlink", type: "button", "data-back": "", onclick: () => { location.hash = S.back; } }, fromAll ? "\u2039 All reports" : "\u2039 Reports"),
       h("div", { class: "rv-nav" }, h("span", {}, `${i + 1} of ${order.length}`),
         h("button", { class: "tlink", type: "button", disabled: i <= 0, onclick: () => goTo(order[i - 1]) }, "Previous"),
         h("button", { class: "tlink", type: "button", disabled: i >= order.length - 1, onclick: () => goTo(order[i + 1]) }, "Next"))),
@@ -423,10 +525,21 @@ async function render() {
   if (m) return renderReport(m[1]);
   closeViewer();
   if (location.hash === "#/log") return renderLog();
+  if (location.hash === "#/all") return renderAll();
   renderList();
 }
 window.addEventListener("hashchange", () => { document.querySelectorAll(".dlg-bg").forEach((x) => x.remove()); render(); });
-setInterval(async () => { if (S.token && document.visibilityState === "visible" && !document.querySelector(".dlg-bg") && (location.hash === "" || location.hash === "#/") && !S.sel.size && document.activeElement.tagName !== "INPUT" && (await refresh(true))) renderList(); }, 60000);
+/* Every minute: one very small "has anything changed" question; the full list is fetched again only when it has
+   (or while a report is still uploading). Keeps the page light however long the archive gets. */
+setInterval(async () => {
+  const hs = location.hash, onList = hs === "" || hs === "#/", onAll = hs === "#/all";
+  if (!S.token || document.visibilityState !== "visible" || document.querySelector(".dlg-bg") || !(onList || onAll) || S.sel.size || ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+  let changed = S.reports.some((r) => r.status === "incoming");
+  if (!changed) { try { changed = (await api("/api/review/head")).head !== S.head; } catch { return; } }
+  if (changed) { if (!(await refresh(true))) return; } else S.loadedAt = Date.now();
+  if (location.hash !== hs || document.querySelector(".dlg-bg")) return;
+  onAll ? renderAll() : renderList();
+}, 60000);
 /* This page lives beside the crew app. If the crew app's offline helper is active in this browser, keep its saved start page
    pointing at the crew app, not at this page. */
 if (navigator.serviceWorker && navigator.serviceWorker.controller && window.caches) {

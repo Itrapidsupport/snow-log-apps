@@ -116,6 +116,7 @@ textarea.inp { resize: none; min-height: 44px; }
 .st.dismissed, .st.archived, .st.incoming { color: var(--muted); }
 .st.dismissed i, .st.archived i, .st.incoming i { width: 9px; height: 1px; border-radius: 0; background: var(--faint); transform: translateY(-4px); }
 .st-sub { display: block; font-size: 12px; line-height: 17px; color: var(--muted); margin-top: 2px; white-space: normal; max-width: 250px; overflow-wrap: anywhere; }
+.tbl.arc .st-sub { max-width: 210px; }
 .empty { padding: 90px 0 110px; text-align: center; }
 .empty h2 { font: 300 26px/1.2 var(--display); letter-spacing: -.01em; margin: 0 0 8px; }
 .empty p { color: var(--muted); margin: 0; font-size: 14px; }
@@ -192,6 +193,35 @@ textarea.inp { resize: none; min-height: 44px; }
 .bk-res.bad { color: var(--bad); }
 .toast { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 60; background: var(--ink); color: #fff; font-size: 13.5px; padding: 11px 20px; border-radius: 2px; max-width: calc(100vw - 40px); }
 
+/* ---------- all reports (archive) ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 26px; }
+.chip { display: inline-flex; align-items: baseline; gap: 9px; min-height: 34px; padding: 7px 13px 6px; border: 1px solid var(--rule2); border-radius: 2px; font-size: 13px; line-height: 19px; color: var(--ink2); white-space: nowrap; }
+.chip small { font-size: 12px; color: var(--faint); }
+.chip .st { gap: 0; }
+.chip:hover { border-color: var(--ink); color: var(--ink); }
+.chip.on { border-color: var(--ink); color: var(--ink); box-shadow: inset 0 -1px 0 var(--ink); }
+.chip.on small { color: var(--accent); }
+.arc-bar { display: flex; align-items: flex-end; gap: 22px; }
+.arc-bar .inp { font-size: 14px; padding: 5px 0 6px; }
+.arc-bar .f-q { flex: 1 1 280px; width: auto; min-width: 0; }
+.arc-bar .f-sel { flex: 0 0 176px; }
+.f-d { display: flex; align-items: baseline; gap: 8px; flex: none; }
+.f-d span { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.arc-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 14px 0 0; font-size: 12.5px; color: var(--muted); min-height: 36px; }
+.arc-meta .tlink { font-size: 12.5px; }
+.tbl.arc th { padding-top: 14px; }
+.tbl.arc td:first-child, .tbl.arc th:first-child { width: auto; }
+.tbl .c-pdf { text-align: right; white-space: nowrap; }
+.c-pdf .tlink + .tlink { margin-left: 18px; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 24px 0 0; }
+.pg-n { display: flex; align-items: center; gap: 6px; }
+.pg-n button { min-width: 32px; height: 32px; font-size: 13px; color: var(--muted); border-bottom: 1px solid transparent; }
+.pg-n button:hover { color: var(--ink); }
+.pg-n button.on { color: var(--ink); border-bottom-color: var(--ink); }
+.pg-gap { color: var(--faint); padding: 0 2px; }
+.foot-l { color: var(--muted); border-bottom: 1px solid var(--rule2); font-size: 12px; }
+.foot-l:hover { color: var(--ink); border-bottom-color: var(--ink); }
+
 /* ---------- activity log ---------- */
 .log td { font-size: 13.5px; }
 .log .c-to { max-width: 300px; overflow-wrap: anywhere; }
@@ -204,6 +234,9 @@ textarea.inp { resize: none; min-height: 44px; }
   .tabs { border-bottom: 1px solid var(--rule2); }
   .filters { padding: 16px 0 0; }
   .f-q { flex: 1; width: auto; }
+  .arc-bar { flex-wrap: wrap; gap: 14px 22px; }
+  .arc-bar .f-q { flex: 1 1 100%; }
+  .arc-bar .f-sel { flex: 1 1 176px; }
 }
 @media (max-width: 860px) {
   .wrap { padding: 0 20px; }
@@ -234,6 +267,17 @@ textarea.inp { resize: none; min-height: 44px; }
   .tbl td.c-crew::after { content: "  ·  "; white-space: pre; }
   .tbl td.c-st { margin-top: 8px; }
   .tbl.log tr { padding-left: 0; }
+  .tbl.arc tr { padding-left: 0; }
+  .tbl.arc td.c-pdf { text-align: left; margin-top: 12px; }
+  .nav { gap: 14px; }
+  .nav button { font-size: 12.5px; letter-spacing: .02em; white-space: nowrap; }
+  .chips { gap: 6px; padding-bottom: 20px; }
+  .chip { min-height: 32px; padding: 6px 10px 5px; font-size: 12.5px; }
+  .arc-bar .f-sel { flex: 1 1 100%; }
+  .f-d { flex: 1 1 40%; min-width: 0; }
+  .f-d .f-date { flex: 1; width: auto; }
+  .arc-meta { padding-top: 12px; }
+  .pager { padding-top: 20px; }
   .tbl.log td.c-when { display: block; }
   .rv { display: block; }
   .rv-pdf { position: static; height: auto; border-right: 0; }
