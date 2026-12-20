@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - Lawn & Order", "short_name": "Snow Log", "start_url": "/snow-log-apps/lawn-and-order/", "scope": "/snow-log-apps/lawn-and-order/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#0877af", "icons": [{"src": "/snow-log-apps/t/lawn-and-order/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - SnowGo Timmins", "short_name": "Snow Log", "start_url": "/snow-log-apps/snowgo-timmins/", "scope": "/snow-log-apps/snowgo-timmins/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#680808", "icons": [{"src": "/snow-log-apps/t/snowgo-timmins/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

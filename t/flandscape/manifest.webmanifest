@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - Flandscape", "short_name": "Snow Log", "start_url": "/snow-log-apps/flandscape/", "scope": "/snow-log-apps/flandscape/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#385828", "icons": [{"src": "/snow-log-apps/t/flandscape/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

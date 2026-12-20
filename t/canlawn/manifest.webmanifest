@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - Canlawn", "short_name": "Snow Log", "start_url": "/snow-log-apps/canlawn/", "scope": "/snow-log-apps/canlawn/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#3d803d", "icons": [{"src": "/snow-log-apps/t/canlawn/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

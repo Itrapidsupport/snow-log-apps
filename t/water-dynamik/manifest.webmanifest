@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - Water Dynamik", "short_name": "Snow Log", "start_url": "/snow-log-apps/water-dynamik/", "scope": "/snow-log-apps/water-dynamik/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#8f6a00", "icons": [{"src": "/snow-log-apps/t/water-dynamik/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

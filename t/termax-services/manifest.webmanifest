@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - Termax Services", "short_name": "Snow Log", "start_url": "/snow-log-apps/termax-services/", "scope": "/snow-log-apps/termax-services/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#187828", "icons": [{"src": "/snow-log-apps/t/termax-services/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

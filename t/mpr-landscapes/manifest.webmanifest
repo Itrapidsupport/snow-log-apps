@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - MPR Landscapes", "short_name": "Snow Log", "start_url": "/snow-log-apps/mpr-landscapes/", "scope": "/snow-log-apps/mpr-landscapes/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#617a3a", "icons": [{"src": "/snow-log-apps/t/mpr-landscapes/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

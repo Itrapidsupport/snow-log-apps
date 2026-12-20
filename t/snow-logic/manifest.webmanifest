@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - Snow Logic", "short_name": "Snow Log", "start_url": "/snow-log-apps/snow-logic/", "scope": "/snow-log-apps/snow-logic/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#386fb6", "icons": [{"src": "/snow-log-apps/t/snow-logic/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

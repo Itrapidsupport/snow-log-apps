@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - Aventra", "short_name": "Snow Log", "start_url": "/snow-log-apps/aventra/", "scope": "/snow-log-apps/aventra/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#117f7f", "icons": [{"src": "/snow-log-apps/t/aventra/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

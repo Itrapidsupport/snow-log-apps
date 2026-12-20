@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - Greener Grass", "short_name": "Snow Log", "start_url": "/snow-log-apps/greener-grass/", "scope": "/snow-log-apps/greener-grass/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#1c8032", "icons": [{"src": "/snow-log-apps/t/greener-grass/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

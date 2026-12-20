@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - WCI Ottawa", "short_name": "Snow Log", "start_url": "/snow-log-apps/wci-ottawa/", "scope": "/snow-log-apps/wci-ottawa/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#086828", "icons": [{"src": "/snow-log-apps/t/wci-ottawa/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

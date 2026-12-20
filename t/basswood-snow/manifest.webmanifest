@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - Basswood Snow", "short_name": "Snow Log", "start_url": "/snow-log-apps/basswood-snow/", "scope": "/snow-log-apps/basswood-snow/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#0f5c0f", "icons": [{"src": "/snow-log-apps/t/basswood-snow/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

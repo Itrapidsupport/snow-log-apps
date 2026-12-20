@@ -1,0 +1,1 @@
+{"name": "Snow Log Inspection - Estellescapes", "short_name": "Snow Log", "start_url": "/snow-log-apps/estellescapes/", "scope": "/snow-log-apps/estellescapes/", "display": "standalone", "background_color": "#f4f6f9", "theme_color": "#ad5900", "icons": [{"src": "/snow-log-apps/t/estellescapes/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
