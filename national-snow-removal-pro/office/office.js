@@ -4,6 +4,8 @@ import * as pdfjs from "./vendor/pdf.min.js?v=4.10.38";
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.js?v=4.10.38", import.meta.url).href;
 
 const C = window.OFFICE, API = C.api, TZ = "America/Toronto";
+/* Guard (NK 12-20 bug): DOM append/replaceChildren print a null child as the text "null". Drop null/false children everywhere. */
+for (const m of ["append", "prepend", "replaceChildren"]) { const o = Element.prototype[m]; Element.prototype[m] = function (...k) { return o.apply(this, k.filter((x) => x != null && x !== false)); }; }
 const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i;
 const app = document.getElementById("app");
 const S = { token: sessionStorage.getItem("office-token") || "", name: sessionStorage.getItem("office-name") || "", reports: [], loaded: false, loadedAt: 0, replyTo: "", keepDays: 0,
@@ -30,6 +32,7 @@ function tick() {
   p.setAttribute("points", "2.1,6.7 4.9,9.3 10.3,2.7"); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", "1.1"); p.setAttribute("stroke-linecap", "round"); p.setAttribute("stroke-linejoin", "round");
   s.append(p); return s;
 }
+const tx = (v) => (v == null ? "" : String(v)); // never print null/undefined from a missing field
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 const fmt12 = (t) => { if (!/^\d\d:\d\d$/.test(t || "")) return t || ""; let [hh, mm] = t.split(":").map(Number); const ap = hh < 12 ? "AM" : "PM"; hh = hh % 12 || 12; return `${hh}:${String(mm).padStart(2, "0")} ${ap}`; };
 const fmtDay = (d) => { if (!/^\d{4}-\d\d-\d\d$/.test(d || "")) return d || ""; const [y, m, dd] = d.split("-").map(Number); return new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, dd, 12))).replace(/\./g, ""); };
@@ -72,6 +75,7 @@ async function api(path, body) {
   return j;
 }
 function signOut(msg = "") {
+  document.querySelectorAll(".toast").forEach((x) => x.remove());
   S.token = ""; S.reports = []; S.loaded = false; S.sel.clear(); S.log = null; S.notice = msg; sessionStorage.removeItem("office-token");
   document.querySelectorAll(".dlg-bg").forEach((x) => x.remove());
   closeViewer(); render();
@@ -209,8 +213,8 @@ function mast(view) {
 function statusCell(r, sub = true, arc = false) {
   const s = h("span", { class: `st ${r.status}` }, r.status === "sent" ? tick() : h("i"), STATUS[r.status] || r.status);
   let d = ""; const at = arc ? fmtAtY : fmtAt; // the archive spans years, so its times carry the year
-  if (r.status === "sent") d = `${at(r.sentAt)} by ${r.sentBy}${r.sends > 1 ? ` · sent ${r.sends} times` : ""}`;
-  else if (r.status === "held" || r.status === "dismissed") d = `${at(r.updatedAt)} by ${r.updatedBy}`;
+  if (r.status === "sent") d = `${at(r.sentAt)} by ${tx(r.sentBy)}${r.sends > 1 ? ` · sent ${r.sends} times` : ""}`;
+  else if (r.status === "held" || r.status === "dismissed") d = `${at(r.updatedAt)} by ${tx(r.updatedBy)}`;
   else if (r.status === "awaiting" && !r.clientEmails.length) d = "No client email saved yet";
   else if (r.status === "archived") d = ARCHIVED_SUB;
   return sub && d ? [s, h("span", { class: "st-sub" }, d)] : s;
@@ -222,7 +226,7 @@ function filtered() {
     if (S.client && r.client !== S.client) return false;
     if (S.from && r.date < S.from) return false;
     if (S.to && r.date > S.to) return false;
-    return !q || [r.no, r.property, r.address, r.client, r.crew, r.sentTo.join(" "), r.sentBy].join(" ").toLowerCase().includes(q);
+    return !q || [r.no, r.property, r.address, r.client, r.crew, (r.sentTo || []).join(" "), r.sentBy].join(" ").toLowerCase().includes(q);
   });
 }
 
@@ -265,8 +269,8 @@ function renderList() {
   const filters = h("div", { class: "filters" },
     h("input", { class: "inp f-q", type: "search", placeholder: "Search report, property, crew", "aria-label": "Search", value: S.q, oninput: (e) => { S.q = e.target.value; drawBody(); } }),
     h("select", { class: "inp f-sel", "aria-label": "Client", onchange: (e) => { S.client = e.target.value; drawBody(); } }, h("option", { value: "" }, "All clients"), clients.map((c) => h("option", { value: c, selected: S.client === c }, c))),
-    h("input", { class: "inp f-date", type: "date", "aria-label": "From date", value: S.from, onchange: (e) => { S.from = e.target.value; drawBody(); } }),
-    h("input", { class: "inp f-date", type: "date", "aria-label": "To date", value: S.to, onchange: (e) => { S.to = e.target.value; drawBody(); } }));
+    h("label", { class: "f-d" }, h("span", {}, "From"), h("input", { class: "inp f-date", type: "date", required: true, "aria-label": "From date", value: S.from, onchange: (e) => { S.from = e.target.value; drawBody(); } })),
+    h("label", { class: "f-d" }, h("span", {}, "To"), h("input", { class: "inp f-date", type: "date", required: true, "aria-label": "To date", value: S.to, onchange: (e) => { S.to = e.target.value; drawBody(); } })));
   const upd = h("button", { type: "button", onclick: async (e) => { e.target.textContent = "Refreshing"; await refresh(); renderList(); } }, "Refresh");
   drawBody();
   app.replaceChildren(h("div", { class: "wrap" }, mast("list"),
@@ -295,7 +299,7 @@ function arcBase() { // every filter except the status, so the status counts fol
     if (A.from && r.date < A.from) return false;
     if (A.to && r.date > A.to) return false;
     if (!words.length) return true;
-    const hay = [r.no, String(r.no).replace(/[^a-z0-9]/gi, ""), r.property, r.address, r.client, r.crew, r.date, fmtDayY(r.date), day ? MONTHS[+r.date.slice(5, 7) - 1] : "", r.sentTo.join(" "), r.sentBy].join(" ").toLowerCase();
+    const hay = [r.no, String(r.no).replace(/[^a-z0-9]/gi, ""), r.property, r.address, r.client, r.crew, r.date, fmtDayY(r.date), day ? MONTHS[+r.date.slice(5, 7) - 1] : "", (r.sentTo || []).join(" "), r.sentBy].join(" ").toLowerCase();
     return words.every((w) => hay.includes(w));
   }).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.start).localeCompare(String(a.start)) || String(b.receivedAt).localeCompare(String(a.receivedAt)));
 }
@@ -339,7 +343,7 @@ function renderAll() {
       return;
     }
     const go = (n) => { A.page = n; draw(); window.scrollTo({ top: Math.max(0, chips.getBoundingClientRect().top + window.scrollY - 16) }); };
-    body.replaceChildren(h("table", { class: "tbl arc" },
+    body.replaceChildren(...[h("table", { class: "tbl arc" },
       h("thead", {}, h("tr", {}, h("th", {}, "Report"), h("th", {}, "Property"), h("th", {}, "Client"), h("th", {}, "Crew"), h("th", {}, "Visit"), h("th", {}, "Status"), h("th", { class: "c-pdf" }, "PDF"))),
       h("tbody", {}, slice.map((r) => h("tr", { "data-id": r.id, onclick: (e) => { if (e.target.closest("[data-dl]")) return; S.back = "#/all"; location.hash = `#/r/${r.id}`; } },
         h("td", { class: "c-no" }, r.no),
@@ -349,7 +353,7 @@ function renderAll() {
         h("td", { class: "c-pdf" }, r.pdf ? [h("button", { class: "tlink", type: "button", "data-open": "", "aria-label": `Open report ${r.no}` }, "Open"),
           h("button", { class: "tlink", type: "button", "data-dl": "", "aria-label": `Download the PDF of report ${r.no}`, onclick: (e) => downloadPdf(r, e.currentTarget) }, "Download")]
           : h("span", { class: "c-sub" }, r.status === "incoming" ? "Still uploading" : "Not on file")))))),
-      pager(A.page, pages, go));
+      pager(A.page, pages, go)].filter(Boolean)); // pager() is null on a single page; replaceChildren would print "null"
   }
   const filters = h("div", { class: "arc-bar" },
     h("input", { class: "inp f-q", type: "search", placeholder: "Search report no., property, client, crew or date", "aria-label": "Search all reports", value: A.q, oninput: (e) => set("q", e.target.value) }),
@@ -357,8 +361,8 @@ function renderAll() {
     h("select", { class: "inp f-sel", "aria-label": "Month or season", "data-period": "", onchange: (e) => set("period", e.target.value) }, h("option", { value: "" }, "All dates"),
       seasons.length ? h("optgroup", { label: "Season" }, seasons.map((x) => h("option", { value: `s:${x}`, selected: A.period === `s:${x}` }, `Winter ${x}`))) : null,
       months.length ? h("optgroup", { label: "Month" }, months.map((x) => h("option", { value: `m:${x}`, selected: A.period === `m:${x}` }, `${MONTHS[+x.slice(5) - 1]} ${x.slice(0, 4)}`))) : null),
-    h("label", { class: "f-d" }, h("span", {}, "From"), h("input", { class: "inp f-date", type: "date", "aria-label": "From date", value: A.from, onchange: (e) => set("from", e.target.value) })),
-    h("label", { class: "f-d" }, h("span", {}, "To"), h("input", { class: "inp f-date", type: "date", "aria-label": "To date", value: A.to, onchange: (e) => set("to", e.target.value) })));
+    h("label", { class: "f-d" }, h("span", {}, "From"), h("input", { class: "inp f-date", type: "date", required: true, "aria-label": "From date", value: A.from, onchange: (e) => set("from", e.target.value) })),
+    h("label", { class: "f-d" }, h("span", {}, "To"), h("input", { class: "inp f-date", type: "date", required: true, "aria-label": "To date", value: A.to, onchange: (e) => set("to", e.target.value) })));
   const upd = h("button", { type: "button", onclick: async (e) => { e.target.textContent = "Refreshing"; await refresh(); renderAll(); } }, "Refresh");
   const withPdf = S.reports.filter((r) => r.pdf).length;
   draw();
@@ -374,9 +378,9 @@ function sendForm(r, onSent) {
   const saved = r.clientEmails, start = saved.length ? saved : r.status === "sent" ? r.sentTo : [];
   const to = h("textarea", { class: "inp", id: "to", rows: "2", spellcheck: "false", autocapitalize: "off", autocomplete: "off", placeholder: "name@company.com", "aria-describedby": "to-hint" }, start.join(", "));
   const list = h("ul", { class: "to-list" });
-  const use = !saved.length && r.suggested.length ? h("button", { class: "tlink", type: "button", "data-use": "", onclick: () => { to.value = r.suggested.join(", "); check(); to.focus(); } }, "Use it") : null;
+  const use = !saved.length && r.suggested.length ? h("button", { class: "tlink", type: "button", "data-use": "", onclick: () => { to.value = (r.suggested || []).join(", "); check(); to.focus(); } }, "Use it") : null;
   const hint = h("p", { class: "hint", id: "to-hint" }, saved.length ? "Saved for this property. You can change it for this send." : start.length ? "The address this report was sent to. You can change it." : "No client email is saved for this property yet. Type it here. Separate several addresses with a comma.",
-    use ? h("span", { class: "hint-s" }, `Other ${r.client} properties use ${r.suggested.join(", ")}. `, use) : null);
+    use ? h("span", { class: "hint-s" }, `Other ${tx(r.client)} properties use ${(r.suggested || []).join(", ")}. `, use) : null);
   const save = h("input", { class: "ck", type: "checkbox", id: "save", checked: !saved.length });
   const saveRow = h("label", { class: "tick", for: "save" }, save, h("span", {}, saved.length ? "Save this as the client email for this property" : "Save this email for this property"));
   const note = h("textarea", { class: "inp", id: "note", rows: "2", maxlength: "600", placeholder: "Optional. Shown above the report details in the email." });
@@ -429,9 +433,9 @@ async function renderReport(id) {
   const setStatus = async (st, msg) => { try { await api("/api/review/status", { id: r.id, status: st }); toast(msg); await refresh(true); const nx = st === "awaiting" ? null : order.slice(i + 1).concat(order.slice(0, i)).find((x) => x.status === "awaiting" && x.id !== r.id); if (nx) goTo(nx); else renderReport(r.id); } catch (e) { if (e.status !== 401) toast(e.message); } };
   const afterSend = () => { const nx = order.slice(i + 1).concat(order.slice(0, i)).map((x) => byId(x.id)).find((x) => x && x.status === "awaiting"); if (nx) goTo(nx); else renderReport(r.id); };
   const sendable = canSend(r);
-  const now = r.status === "sent" ? h("p", { class: "now" }, h("b", {}, "Sent"), ` to ${r.sentTo.join(", ")} by ${r.sentBy}, ${fmtAt(r.sentAt)} ET.`)
-    : r.status === "held" ? h("p", { class: "now" }, h("b", {}, "On hold"), ` since ${fmtAt(r.updatedAt)} ET (${r.updatedBy}). It is not sent until someone presses Send.`)
-    : r.status === "dismissed" ? h("p", { class: "now" }, h("b", {}, "Not needed"), `. Marked by ${r.updatedBy}, ${fmtAt(r.updatedAt)} ET.`)
+  const now = r.status === "sent" ? h("p", { class: "now" }, h("b", {}, "Sent"), ` to ${(r.sentTo || []).join(", ")} by ${tx(r.sentBy)}, ${fmtAt(r.sentAt)} ET.`)
+    : r.status === "held" ? h("p", { class: "now" }, h("b", {}, "On hold"), ` since ${fmtAt(r.updatedAt)} ET (${tx(r.updatedBy)}). It is not sent until someone presses Send.`)
+    : r.status === "dismissed" ? h("p", { class: "now" }, h("b", {}, "Not needed"), `. Marked by ${tx(r.updatedBy)}, ${fmtAt(r.updatedAt)} ET.`)
     : r.status === "archived" ? h("p", { class: "now" }, r.pdf ? "This report came in before the review page was switched on. It was emailed to the office only and has not been sent to the client. You can send it from here." : "This report came in before the review page was switched on. It was emailed to the office and its PDF is not on file here.")
     : r.status === "incoming" ? h("p", { class: "now" }, "The phone has not finished sending this report yet.") : null;
   const other = h("div", { class: "acts" },
@@ -454,9 +458,9 @@ async function renderReport(id) {
   try {
     const d = await api(`/api/review/report/${r.id}`);
     if (!byId(id) || liveViewer !== v) return;
-    const items = d.log.map((l) => h("li", {}, logLabel(l), l.to.length ? h("em", {}, l.to.join(", ")) : null, l.note ? h("em", {}, `Note: ${l.note}`) : null, h("span", {}, `${fmtAt(l.at)} ET · ${l.by}`)));
+    const items = d.log.map((l) => h("li", {}, logLabel(l), (l.to || []).length ? h("em", {}, (l.to || []).join(", ")) : null, l.note ? h("em", {}, `Note: ${tx(l.note)}`) : null, h("span", {}, `${fmtAt(l.at)} ET · ${tx(l.by)}`)));
     if (d.office) items.push(h("li", {}, "Office copy emailed", h("em", {}, d.office.to.join(", ")), h("span", {}, `${fmtAt(d.office.at)} ET · automatic`)));
-    items.push(h("li", {}, "Report received from the crew", h("span", {}, `${fmtAt(r.receivedAt)} ET · ${r.crew}`)));
+    items.push(h("li", {}, "Report received from the crew", h("span", {}, `${fmtAt(r.receivedAt)} ET · ${tx(r.crew)}`)));
     hist.replaceChildren(...items);
   } catch (e) { if (e.status !== 401) hist.replaceChildren(h("li", {}, h("span", {}, "The history could not be loaded."))); }
 }
@@ -526,7 +530,7 @@ async function renderLog() {
     body.replaceChildren(!j.log.length ? h("div", { class: "empty" }, h("h2", {}, "Nothing yet"), h("p", {}, "Sends and holds appear here as they happen."))
       : h("table", { class: "tbl log" }, h("thead", {}, h("tr", {}, h("th", {}, "When"), h("th", {}, "Report"), h("th", {}, "Property"), h("th", {}, "What"), h("th", {}, "To"), h("th", {}, "By"))),
         h("tbody", {}, j.log.map((l) => h("tr", { onclick: () => { location.hash = `#/r/${l.id}`; } }, h("td", { class: "c-when" }, `${fmtAt(l.at)} ET`), h("td", { class: "c-no" }, l.no),
-          h("td", { class: "c-prop" }, street(l.address) || l.property), h("td", {}, logLabel(l), l.note ? h("span", { class: "c-sub" }, `Note: ${l.note}`) : null), h("td", { class: "c-to" }, l.to.join(", ")), h("td", {}, l.by))))));
+          h("td", { class: "c-prop" }, street(l.address) || l.property), h("td", {}, logLabel(l), l.note ? h("span", { class: "c-sub" }, `Note: ${tx(l.note)}`) : null), h("td", { class: "c-to" }, (l.to || []).join(", ")), h("td", {}, l.by))))));
   } catch (e) { if (e.status !== 401) body.replaceChildren(h("div", { class: "empty" }, h("p", {}, e.message))); }
 }
 

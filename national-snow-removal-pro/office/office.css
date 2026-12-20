@@ -230,8 +230,8 @@ textarea.inp { resize: none; min-height: 44px; }
 .log .c-to { max-width: 300px; overflow-wrap: anywhere; }
 
 /* ---------- tablet / phone ---------- */
-/* NK 12-20: the longer "Emailed to office" tab needs the room; below 1340px the filters sit under the tabs */
-@media (max-width: 1340px) {
+/* NK 12-20: the longer "Emailed to office" tab needs the room; the filters always sit under the tabs */
+@media all {
   .bar { flex-direction: column; align-items: stretch; gap: 0; border-bottom: 0; }
   .tabs { border-bottom: 1px solid var(--rule2); }
   .filters { padding: 16px 0 0; justify-content: flex-start; }
@@ -304,3 +304,26 @@ textarea.inp { resize: none; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print { .mast, .bar, .bulk, .pv-bar, .rv-side { display: none; } }
+
+/* QA 12-20: empty date boxes showed today's date (WebKit), which read as a filter already set. Hide it until a date is picked. */
+.f-date:invalid:not(:focus)::-webkit-datetime-edit { color: transparent; }
+.f-date:invalid:not(:focus) { color: transparent; }
+.filters .f-d { display: flex; align-items: baseline; gap: 8px; }
+.filters .f-d > span { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.arc-bar .f-sel { flex-basis: 220px; }
+@media (max-width: 860px) {
+  /* QA 12-20: phones and tablets had no way to sign out */
+  .mast-r { flex-direction: column; align-items: flex-end; gap: 2px; }
+  .who { display: block; font-size: 0; line-height: 1; }
+  .who button { font-size: 11.5px; padding: 6px 0 2px; }
+  .filters .f-d { flex: 1 1 40%; min-width: 0; }
+  .filters .f-d .f-date { flex: 1; width: auto; min-width: 0; }
+}
+@media (max-width: 860px) { .tbl td.c-crew { white-space: nowrap; } }
+/* QA 12-20: between 861 and 1100px the tables were wider than the screen (sideways scroll); let dates, status and PDF links wrap */
+@media (min-width: 861px) and (max-width: 1100px) {
+  .tbl td, .tbl th { padding-right: 10px; }
+  .tbl .c-when, .tbl .st, .tbl .c-pdf { white-space: normal; }
+  .tbl .c-pdf .tlink { display: inline-block; margin: 0 0 4px 6px; }
+  .tbl th { white-space: normal; }
+}
