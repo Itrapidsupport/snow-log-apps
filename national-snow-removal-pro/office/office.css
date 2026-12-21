@@ -100,6 +100,12 @@ textarea.inp { resize: none; min-height: 44px; }
 .tbl td:last-child, .tbl th:last-child { padding-right: 8px; }
 .c-no { font-family: var(--mono); font-size: 13px; letter-spacing: .02em; white-space: nowrap; color: var(--ink); }
 .c-prop b { display: block; font-weight: 500; }
+.bin-badge { display: block; width: fit-content; margin-top: 6px; padding: 4px 8px; border-radius: 6px; background: #eef2f6; color: #263b4e; font-size: 13px; font-weight: 600; line-height: 1.4; white-space: normal; }
+.bin-badge.refill { background: #fff2d4; color: #803900; }
+.bin-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; font-size: 14px; margin-bottom: 20px; }
+.bin-tools button { min-height: 44px; }
+.bin-tools .tlink { margin-left: auto; }
+.bin-tools .tlink:disabled { opacity: .55; }
 .c-sub { display: block; font-size: 12.5px; line-height: 18px; color: var(--muted); }
 .c-when { white-space: nowrap; }
 .c-go { width: 30px; color: var(--faint); text-align: right; }

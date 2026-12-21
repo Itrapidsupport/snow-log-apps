@@ -231,6 +231,34 @@ function filtered() {
 }
 
 /* ---------- list ---------- */
+function binBadge(r) {
+  const b = r.saltBin;
+  if (!b) return null;
+  const label = b.count ? `${b.count} salt ${b.count === 1 ? "bin" : "bins"} · ${b.level}` : b.level;
+  return h("span", { class: `bin-badge${b.refill ? " refill" : ""}` }, label, b.refill ? " · Refill needed" : "");
+}
+// Compare visit times, not upload order: a phone may have been offline overnight.
+// A visit without a reading does not supersede a low one. No bin or a higher reading does.
+function refillIds(reports) {
+  const sites = new Map();
+  for (const r of reports) {
+    if (!r.saltBin || r.status === "incoming") continue;
+    const site = (r.address || r.siteId || r.property).trim().toLowerCase();
+    const when = `${r.date} ${r.start} ${r.receivedAt}`;
+    if (!sites.has(site) || sites.get(site).when < when) sites.set(site, { when, r });
+  }
+  return new Set([...sites.values()].filter(x => x.r.saltBin.refill).map(x => x.r.id));
+}
+function exportReadings(rows) {
+  const fields = [["Report", "Date", "Start", "End", "Client", "Property", "Address", "Crew", "Salt bin level", "Number of bins", "Refill needed"],
+    ...rows.map(r => [r.no, r.date, r.start, r.end, r.client, r.property, r.address, r.crew,
+      r.saltBin?.level ?? "", r.saltBin?.count ?? "", r.saltBin ? (r.saltBin.refill ? "Yes" : "No") : ""])];
+  const quote = val => '"' + String(val ?? "").replace(/^([\s]*[=+@-])/, "'$1").replace(/"/g, '""') + '"';
+  const csv = fields.map(row => row.map(quote).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
+  const a = h("a", { href: url, download: "Snow reports.csv", hidden: true });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
 function renderList() {
   const n = (k) => S.reports.filter((r) => r.status === k).length;
   const wait = n("awaiting"), body = h("div"), bulk = h("div");
@@ -256,7 +284,7 @@ function renderList() {
         h("tbody", {}, rows.map((r) => h("tr", { "data-id": r.id, onclick: (e) => { if (e.target.closest(".c-ck")) return; S.back = "#/"; location.hash = `#/r/${r.id}`; } },
           h("td", { class: "c-ck" }, h("input", { class: "ck", type: "checkbox", "aria-label": `Select ${r.no}`, checked: S.sel.has(r.id), disabled: !pick.includes(r), onchange: (e) => { e.target.checked ? S.sel.add(r.id) : S.sel.delete(r.id); drawBody(); } })),
           h("td", { class: "c-no" }, r.no),
-          h("td", { class: "c-prop" }, h("b", {}, street(r.address) || r.property), h("span", { class: "c-sub" }, cityOf(r.address))),
+          h("td", { class: "c-prop" }, h("b", {}, street(r.address) || r.property), h("span", { class: "c-sub" }, cityOf(r.address)), binBadge(r)),
           h("td", { class: "c-client" }, r.client), h("td", { class: "c-crew" }, r.crew), h("td", { class: "c-when" }, fmtVisit(r)),
           h("td", { class: "c-st" }, statusCell(r)), h("td", { class: "c-go", "aria-hidden": "true" }, "\u203a"))))));
     }
@@ -288,10 +316,12 @@ const isDay = (d) => /^\d{4}-\d\d-\d\d$/.test(d || "");
 const seasonOf = (d) => { const y = +d.slice(0, 4), a = +d.slice(5, 7) >= 7 ? y : y - 1; return `${a}-${String((a + 1) % 100).padStart(2, "0")}`; };
 const ARC_STATUS = [["awaiting", "Awaiting review"], ["sent", "Sent"], ["held", "Held"], ["dismissed", "Not needed"], ["archived", "Emailed to office"]];
 const arcKey = (r) => (r.status === "incoming" ? "awaiting" : r.status);
-const arcActive = () => { const A = S.arc; return !!(A.q.trim() || A.status || A.client || A.period || A.from || A.to); };
+const arcActive = () => { const A = S.arc; return !!(A.q.trim() || A.status || A.refill || A.client || A.period || A.from || A.to); };
 function arcBase() { // every filter except the status, so the status counts follow the search
   const A = S.arc, words = A.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const low = A.refill ? refillIds(S.reports) : null;
   return S.reports.filter((r) => {
+    if (low && !low.has(r.id)) return false;
     const day = isDay(r.date);
     if (!day && (A.period || A.from || A.to)) return false;
     if (A.client && r.client !== A.client) return false;
@@ -336,6 +366,10 @@ function renderAll() {
     const pages = Math.max(1, Math.ceil(rows.length / PAGE)); A.page = Math.min(Math.max(1, A.page | 0), pages);
     const from = (A.page - 1) * PAGE, slice = rows.slice(from, from + PAGE);
     chips.replaceChildren(chip("", "All", base.length), ...ARC_STATUS.map(([k, t]) => chip(k, t, base.filter((r) => arcKey(r) === k).length)));
+    const low = h("button", { type: "button", class: `chip${A.refill ? " on" : ""}`, "data-refill": "", "aria-pressed": String(!!A.refill),
+      title: "Most recent salt bin reading for each property", onclick: () => set("refill", !A.refill) }, "Bins needing refill");
+    const csv = h("button", { type: "button", class: "tlink", disabled: !rows.length, "data-csv": "", onclick: () => exportReadings(rows) }, "Export CSV");
+    binTools.replaceChildren(low, A.refill ? h("span", {}, "Latest reading per property") : null, csv);
     clear.hidden = !arcActive();
     meta.replaceChildren(h("span", { "data-count": "" }, rows.length ? `${from + 1} to ${from + slice.length} of ${plural(rows.length, "report")}` : "0 reports", " \u00b7 newest first"), clear);
     if (!rows.length) {
@@ -347,7 +381,7 @@ function renderAll() {
       h("thead", {}, h("tr", {}, h("th", {}, "Report"), h("th", {}, "Property"), h("th", {}, "Client"), h("th", {}, "Crew"), h("th", {}, "Visit"), h("th", {}, "Status"), h("th", { class: "c-pdf" }, "PDF"))),
       h("tbody", {}, slice.map((r) => h("tr", { "data-id": r.id, onclick: (e) => { if (e.target.closest("[data-dl]")) return; S.back = "#/all"; location.hash = `#/r/${r.id}`; } },
         h("td", { class: "c-no" }, r.no),
-        h("td", { class: "c-prop" }, h("b", {}, street(r.address) || r.property), h("span", { class: "c-sub" }, cityOf(r.address))),
+        h("td", { class: "c-prop" }, h("b", {}, street(r.address) || r.property), h("span", { class: "c-sub" }, cityOf(r.address)), binBadge(r)),
         h("td", { class: "c-client" }, r.client), h("td", { class: "c-crew" }, r.crew), h("td", { class: "c-when" }, fmtVisitY(r)),
         h("td", { class: "c-st" }, statusCell(r, true, true)),
         h("td", { class: "c-pdf" }, r.pdf ? [h("button", { class: "tlink", type: "button", "data-open": "", "aria-label": `Open report ${r.no}` }, "Open"),
@@ -364,12 +398,13 @@ function renderAll() {
     h("label", { class: "f-d" }, h("span", {}, "From"), h("input", { class: "inp f-date", type: "date", required: true, "aria-label": "From date", value: A.from, onchange: (e) => set("from", e.target.value) })),
     h("label", { class: "f-d" }, h("span", {}, "To"), h("input", { class: "inp f-date", type: "date", required: true, "aria-label": "To date", value: A.to, onchange: (e) => set("to", e.target.value) })));
   const upd = h("button", { type: "button", onclick: async (e) => { e.target.textContent = "Refreshing"; await refresh(); renderAll(); } }, "Refresh");
+  const binTools = h("div", { class: "bin-tools" });
   const withPdf = S.reports.filter((r) => r.pdf).length;
   draw();
   app.replaceChildren(h("div", { class: "wrap" }, mast("all"),
     h("section", { class: "hero" }, h("div", {}, h("p", { class: "caps is-accent" }, "Archive"), h("h1", {}, "All reports")),
       h("div", { class: "hero-r" }, h("div", { class: "hero-fig", "data-onfile": "" }, `${plural(S.reports.length, "report")} on file`), h("div", { class: "hero-sub" }, `${withPdf === S.reports.length ? "Every PDF" : `${withPdf} PDFs`} kept permanently \u00b7 Updated ${fmtAt(S.loadedAt, false)} \u00b7 `, upd))),
-    chips, filters, meta, body,
+    chips, binTools, filters, meta, body,
     h("footer", { class: "foot" }, h("span", {}, "Every report and its PDF is kept on file permanently. Nothing is removed."), h("span", {}, "Times are Eastern."))));
 }
 
@@ -442,7 +477,7 @@ async function renderReport(id) {
     r.status === "awaiting" && sendable ? h("button", { class: "tlink", type: "button", "data-hold": "", onclick: () => setStatus("held", `Report ${r.no} is on hold`) }, "Hold") : null,
     (r.status === "awaiting" || r.status === "held") && sendable ? h("button", { class: "tlink", type: "button", "data-dismiss": "", onclick: () => setStatus("dismissed", `Report ${r.no} marked not needed`) }, "Not needed") : null,
     r.status === "held" || r.status === "dismissed" ? h("button", { class: "tlink", type: "button", "data-reopen": "", onclick: () => setStatus("awaiting", `Report ${r.no} is back in awaiting review`) }, "Move back to awaiting review") : null);
-  side.append(h("p", { class: "caps is-accent" }, `Report ${r.no}`), h("h2", {}, street(r.address) || r.property), h("p", { class: "rv-addr" }, cityOf(r.address)),
+  side.append(h("p", { class: "caps is-accent" }, `Report ${r.no}`), h("h2", {}, street(r.address) || r.property), h("p", { class: "rv-addr" }, cityOf(r.address)), binBadge(r),
     h("dl", { class: "kv" }, [["Client", r.client], ["Crew", r.crew], ["Visit", fmtVisit(r)], ["Received", `${fmtAt(r.receivedAt)} ET`]].filter((x) => x[1]).map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", { "data-kv": k }, v)))),
     h("section", { class: "sec" }, h("div", { class: "sec-h" }, h("i", {}, "01"), h("b", {}, r.status === "sent" ? "Sent" : "Send to the client")), now,
       sendable && r.status !== "dismissed" ? sendForm(r, afterSend) : null, other.childNodes.length ? other : null),
@@ -562,6 +597,6 @@ setInterval(async () => {
    pointing at the crew app, not at this page. */
 if (navigator.serviceWorker && navigator.serviceWorker.controller && window.caches) {
   const key = new URL("../", location.href).pathname;
-  fetch(key, { cache: "no-store" }).then((res) => (res.ok ? caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("snowlog-apps-")).map((k) => caches.open(k).then((c) => c.put(key, res.clone()))))) : null)).catch(() => {});
+  fetch(key, { cache: "no-store" }).then((res) => (res.ok ? caches.keys().then((ks) => Promise.all(ks.filter((k) => k === "snowlog-apps-v2").map((k) => caches.open(k).then((c) => c.put(key, res.clone()))))) : null)).catch(() => {});
 }
 render();
