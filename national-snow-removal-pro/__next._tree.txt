@@ -3,4 +3,4 @@
 :HL["/snow-log-apps/_next/static/chunks/13y7r4-oj0et_.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":{"n":"slug","t":"d","k":"national-snow-removal-pro","s":[]},"h":65632,"c":"$Q2"}]]
-0:{"b":"Ly7fvMzwNyDhGHx2a7oXT","t":{"t":{"s":"","h":131152,"c":"$Q1"}}}
+0:{"b":"YnIGTzRsAv6UzNBT1-lRm","t":{"t":{"s":"","h":131152,"c":"$Q1"}}}
