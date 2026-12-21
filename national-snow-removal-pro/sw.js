@@ -2,7 +2,7 @@
 const ROOT = new URL(self.registration.scope);
 const BASE = new URL("../", ROOT);
 const PREFIX = "nsr-snowlog-crew-";
-const CACHE = PREFIX + "v3-20261221";
+const CACHE = PREFIX + "v4-20261221-lists";
 function asset(url) {
   return url.origin === ROOT.origin && ["_next/static/", "fonts/", "t/national-snow-removal-pro/", "brand/"].some(p => url.pathname.startsWith(BASE.pathname + p));
 }
